@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Studiva</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='style.css') }}"
+    >
+
+</head>
+
+
+<body>
+
+<div class="app-shell">
+
+
+    <!-- ==========================================
+         SIDEBAR
+    =========================================== -->
+
+    <aside class="sidebar">
+
+
+        <div class="sidebar-top">
+
+            <div class="brand">
+                Studiva
+            </div>
+
+
+            <a
+                href="{{ url_for('new_chat') }}"
+                class="new-chat-button"
+            >
+                + New study
+            </a>
+
+        </div>
+
+
+        <!-- RECENT CHATS -->
+
+        <div class="sidebar-section">
+
+            <p class="sidebar-label">
+                Recent
+            </p>
+
+
+            <div class="conversation-list">
+
+                {% for conversation in conversations %}
+
+                    <a
+                        href="{{ url_for(
+                            'open_chat',
+                            conversation_id=conversation.id
+                        ) }}"
+
+                        class="sidebar-item conversation-item
+                        {% if conversation.id == conversation_id %}
+                            active
+                        {% endif %}"
+
+                        data-conversation-id="{{ conversation.id }}"
+
+                        data-conversation-title="{{ conversation.title }}"
+                    >
+                        {{ conversation.title }}
+                    </a>
+
+                {% endfor %}
+
+            </div>
+
+        </div>
+
+
+        <!-- STUDY TOOLS -->
+
+        <div class="sidebar-section">
+
+            <p class="sidebar-label">
+                Study tools
+            </p>
+
+
+            <div class="sidebar-item tool-item">
+                ◉ Vision
+            </div>
+
+
+            <div class="sidebar-item tool-item">
+                🎙 Voice
+            </div>
+
+
+            <div class="sidebar-item tool-item">
+                ◇ Flashcards
+            </div>
+
+        </div>
+
+
+        <div class="sidebar-bottom">
+            Your AI learning companion
+        </div>
+
+    </aside>
+
+
+    <!-- ==========================================
+         MAIN CHAT
+    =========================================== -->
+
+    <main class="chat-area">
+
+
+        <!-- HEADER -->
+
+        <header class="chat-header">
+
+            <div>
+
+                <h1>
+                    Studiva
+                </h1>
+
+
+                {% if current_filename %}
+
+                    <p class="current-file">
+                        Study context · {{ current_filename }}
+                    </p>
+
+                {% else %}
+
+                    <p class="current-file">
+                        Study Mode
+                    </p>
+
+                {% endif %}
+
+            </div>
+
+
+            <div class="status">
+                ● AI READY
+            </div>
+
+        </header>
+
+
+        <!-- ======================================
+             MESSAGES
+        ======================================= -->
+
+        <section
+            class="messages"
+            id="messages"
+        >
+
+
+            {% if not messages %}
+
+                <div class="welcome-state">
+
+
+                    <div class="welcome-icon">
+                        ✦
+                    </div>
+
+
+                    <h2>
+                        What are you learning?
+                    </h2>
+
+
+                    <p>
+                        Ask a question, upload study material,
+                        or start a new study session.
+                    </p>
+
+
+                    <div class="suggested-actions">
+
+
+                        <button
+                            type="button"
+                            class="suggestion"
+                            onclick="fillPrompt('Explain a topic to me')"
+                        >
+                            Explain
+                        </button>
+
+
+                        <button
+                            type="button"
+                            class="suggestion"
+                            onclick="fillPrompt('Quiz me on this topic')"
+                        >
+                            Quiz me
+                        </button>
+
+
+                        <button
+                            type="button"
+                            class="suggestion"
+                            onclick="fillPrompt('Summarise this for me')"
+                        >
+                            Summarise
+                        </button>
+
+
+                        <button
+                            type="button"
+                            class="suggestion"
+                            onclick="fillPrompt('Teach me this step by step')"
+                        >
+                            Teach
+                        </button>
+
+
+                    </div>
+
+                </div>
+
+            {% endif %}
+
+
+            <!-- CHAT HISTORY -->
+
+            {% for message in messages %}
+
+
+                {% if message.role == "system" %}
+
+                    <div class="attachment-message">
+
+                        <span class="attachment-icon">
+                            +
+                        </span>
+
+                        <span>{{ message.content }}</span>
+
+                    </div>
+
+
+                {% elif message.role == "user" %}
+
+                    <div class="message-row user-row">
+
+                        <div class="message user-message">{{ message.content }}</div>
+
+                    </div>
+
+
+                {% elif message.role == "assistant" %}
+
+                    <div class="message-row assistant-row">
+
+                        <div class="assistant-avatar">
+                            S
+                        </div>
+
+                        <div class="message assistant-message">{{ message.content }}</div>
+
+                    </div>
+
+                {% endif %}
+
+
+            {% endfor %}
+
+
+        </section>
+
+
+        <!-- ======================================
+             COMPOSER
+        ======================================= -->
+
+        <section class="composer-wrapper">
+
+
+            <div class="composer">
+
+
+                <!-- UPLOAD -->
+
+                <form
+                    id="upload-form"
+                    method="POST"
+                    enctype="multipart/form-data"
+                    class="upload-form"
+                >
+
+
+                    <label
+                        for="study_file"
+                        class="icon-button"
+                        title="Upload study material"
+                    >
+                        +
+                    </label>
+
+
+                    <input
+                        id="study_file"
+                        name="study_file"
+                        type="file"
+
+                        accept="
+                            .pdf,
+                            .png,
+                            .jpg,
+                            .jpeg,
+                            image/*
+                        "
+
+                        hidden
+                    >
+
+
+                </form>
+
+
+                <!-- CHAT -->
+
+                <form
+                    method="POST"
+                    class="chat-form"
+                    id="chat-form"
+                >
+
+
+                    <textarea
+                        id="question"
+                        name="question"
+                        placeholder="Ask Studiva anything..."
+                        rows="1"
+                        required
+                    ></textarea>
+
+
+                    <div class="composer-actions">
+
+
+                        <div class="left-actions">
+
+
+                            <button
+                                type="button"
+                                class="secondary-action"
+                                disabled
+                            >
+                                ◉ Vision
+                            </button>
+
+
+                            <button
+                                type="button"
+                                class="secondary-action"
+                                disabled
+                            >
+                                🎙 Voice
+                            </button>
+
+
+                        </div>
+
+
+                        <button
+                            type="submit"
+                            class="send-button"
+                            title="Send"
+                        >
+                            ↑
+                        </button>
+
+
+                    </div>
+
+
+                </form>
+
+
+            </div>
+
+
+        </section>
+
+
+    </main>
+
+
+</div>
+
+
+<!-- ==========================================
+     RIGHT CLICK MENU
+=========================================== -->
+
+<div
+    id="chat-context-menu"
+    class="context-menu"
+>
+
+    <button
+        type="button"
+        id="rename-chat-button"
+    >
+        Rename
+    </button>
+
+
+    <div class="context-menu-divider"></div>
+
+
+    <button
+        type="button"
+        id="delete-chat-button"
+        class="context-menu-delete"
+    >
+        Delete chat
+    </button>
+
+</div>
+
+
+<!-- ==========================================
+     JAVASCRIPT
+=========================================== -->
+
+<script>
+
+
+    // ==========================================
+    // MESSAGE SCROLL
+    // ==========================================
+
+    const messagesContainer =
+        document.getElementById(
+            "messages"
+        );
+
+
+    if (messagesContainer) {
+
+        messagesContainer.scrollTop =
+            messagesContainer.scrollHeight;
+
+    }
+
+
+    // ==========================================
+    // SUGGESTED PROMPTS
+    // ==========================================
+
+    function fillPrompt(text) {
+
+        const input =
+            document.getElementById(
+                "question"
+            );
+
+        input.value = text;
+
+        input.focus();
+
+    }
+
+
+    // ==========================================
+    // CHAT INPUT
+    // ==========================================
+
+    const questionBox =
+        document.getElementById(
+            "question"
+        );
+
+
+    const chatForm =
+        document.getElementById(
+            "chat-form"
+        );
+
+
+    questionBox.addEventListener(
+        "keydown",
+        function(event) {
+
+            if (
+                event.key === "Enter"
+                &&
+                !event.shiftKey
+            ) {
+
+                event.preventDefault();
+
+
+                if (
+                    questionBox.value.trim()
+                ) {
+
+                    chatForm.submit();
+
+                }
+
+            }
+
+        }
+    );
+
+
+    // ==========================================
+    // AUTO RESIZE
+    // ==========================================
+
+    questionBox.addEventListener(
+        "input",
+        function() {
+
+            this.style.height =
+                "auto";
+
+
+            this.style.height =
+                Math.min(
+                    this.scrollHeight,
+                    180
+                ) + "px";
+
+        }
+    );
+
+
+    // ==========================================
+    // FILE UPLOAD
+    // ==========================================
+
+    const studyFile =
+        document.getElementById(
+            "study_file"
+        );
+
+
+    const uploadForm =
+        document.getElementById(
+            "upload-form"
+        );
+
+
+    studyFile.addEventListener(
+        "change",
+        function() {
+
+            if (
+                studyFile.files.length > 0
+            ) {
+
+                uploadForm.submit();
+
+            }
+
+        }
+    );
+
+
+    // ==========================================
+    // RIGHT CLICK MENU
+    // ==========================================
+
+    const contextMenu =
+        document.getElementById(
+            "chat-context-menu"
+        );
+
+
+    const renameButton =
+        document.getElementById(
+            "rename-chat-button"
+        );
+
+
+    const deleteButton =
+        document.getElementById(
+            "delete-chat-button"
+        );
+
+
+    let selectedConversationId = null;
+
+    let selectedConversationTitle = "";
+
+
+    document
+        .querySelectorAll(
+            ".conversation-item"
+        )
+        .forEach(
+            function(item) {
+
+
+                item.addEventListener(
+                    "contextmenu",
+                    function(event) {
+
+
+                        event.preventDefault();
+
+
+                        selectedConversationId =
+                            this.dataset
+                                .conversationId;
+
+
+                        selectedConversationTitle =
+                            this.dataset
+                                .conversationTitle;
+
+
+                        contextMenu.style.display =
+                            "block";
+
+
+                        const menuWidth = 190;
+
+                        const menuHeight = 100;
+
+
+                        let x =
+                            event.clientX;
+
+                        let y =
+                            event.clientY;
+
+
+                        if (
+                            x + menuWidth
+                            >
+                            window.innerWidth
+                        ) {
+
+                            x =
+                                window.innerWidth
+                                -
+                                menuWidth
+                                -
+                                10;
+
+                        }
+
+
+                        if (
+                            y + menuHeight
+                            >
+                            window.innerHeight
+                        ) {
+
+                            y =
+                                window.innerHeight
+                                -
+                                menuHeight
+                                -
+                                10;
+
+                        }
+
+
+                        contextMenu.style.left =
+                            x + "px";
+
+
+                        contextMenu.style.top =
+                            y + "px";
+
+                    }
+                );
+
+            }
+        );
+
+
+    // ==========================================
+    // CLOSE CONTEXT MENU
+    // ==========================================
+
+    document.addEventListener(
+        "click",
+        function(event) {
+
+
+            if (
+                !contextMenu.contains(
+                    event.target
+                )
+            ) {
+
+                contextMenu.style.display =
+                    "none";
+
+            }
+
+        }
+    );
+
+
+    window.addEventListener(
+        "blur",
+        function() {
+
+            contextMenu.style.display =
+                "none";
+
+        }
+    );
+
+
+    // ==========================================
+    // RENAME CHAT
+    // ==========================================
+
+    renameButton.addEventListener(
+        "click",
+        function(event) {
+
+
+            event.stopPropagation();
+
+
+            if (
+                !selectedConversationId
+            ) {
+
+                return;
+
+            }
+
+
+            const newTitle =
+                prompt(
+                    "Rename conversation:",
+                    selectedConversationTitle
+                );
+
+
+            if (
+                !newTitle
+                ||
+                !newTitle.trim()
+            ) {
+
+                contextMenu.style.display =
+                    "none";
+
+                return;
+
+            }
+
+
+            const form =
+                document.createElement(
+                    "form"
+                );
+
+
+            form.method =
+                "POST";
+
+
+            form.action =
+                "/rename-chat/"
+                +
+                selectedConversationId;
+
+
+            const input =
+                document.createElement(
+                    "input"
+                );
+
+
+            input.type =
+                "hidden";
+
+
+            input.name =
+                "title";
+
+
+            input.value =
+                newTitle.trim();
+
+
+            form.appendChild(
+                input
+            );
+
+
+            document.body.appendChild(
+                form
+            );
+
+
+            form.submit();
+
+        }
+    );
+
+
+    // ==========================================
+    // DELETE CHAT
+    // ==========================================
+
+    deleteButton.addEventListener(
+        "click",
+        function(event) {
+
+
+            event.stopPropagation();
+
+
+            if (
+                !selectedConversationId
+            ) {
+
+                return;
+
+            }
+
+
+            const confirmed =
+                confirm(
+                    "Delete this conversation? This cannot be undone."
+                );
+
+
+            if (
+                !confirmed
+            ) {
+
+                contextMenu.style.display =
+                    "none";
+
+                return;
+
+            }
+
+
+            const form =
+                document.createElement(
+                    "form"
+                );
+
+
+            form.method =
+                "POST";
+
+
+            form.action =
+                "/delete-chat/"
+                +
+                selectedConversationId;
+
+
+            document.body.appendChild(
+                form
+            );
+
+
+            form.submit();
+
+        }
+    );
+
+
+</script>
+
+
+</body>
+
+</html>
+
+

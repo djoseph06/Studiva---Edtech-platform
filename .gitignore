@@ -1,0 +1,8 @@
+.env
+venv/
+__pycache__/
+current_notes.txt
+current_image.jpg
+current_type.txt
+
+
